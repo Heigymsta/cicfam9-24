@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Latein-Vokabelspiel</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #233047;
+      --muted: #64748b;
+      --accent: #5546d7;
+      --soft: #f2f0ff;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(145deg, #eef2ff, #f8fafc 55%, #fef3e8);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    main {
+      width: min(100%, 600px);
+      padding: clamp(22px, 5vw, 40px);
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: 0 16px 50px #24324a18;
+    }
+
+    h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 5vw, 2.2rem); }
+    .intro { margin: 0 0 24px; color: var(--muted); line-height: 1.5; }
+
+    .settings {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 22px;
+    }
+
+    label { display: grid; gap: 6px; font-size: .88rem; font-weight: 650; }
+
+    select, button {
+      font: inherit;
+      border-radius: 12px;
+    }
+
+    select {
+      padding: 10px 12px;
+      color: var(--ink);
+      background: white;
+      border: 1px solid var(--border);
+    }
+
+    .topline {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+
+    .track {
+      height: 9px;
+      margin: 10px 0 24px;
+      overflow: hidden;
+      background: #edf0f5;
+      border-radius: 99px;
+    }
+
+    .bar {
+      width: 0%;
+      height: 100%;
+      background: var(--accent);
+      border-radius: inherit;
+      transition: width .25s ease;
+    }
+
+    .card {
+      padding: 26px 18px;
+      text-align: center;
+      background: var(--soft);
+      border: 1px solid #e6e2ff;
+      border-radius: 18px;
+    }
+
+    .direction {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: .85rem;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+
+    #prompt {
+      min-height: 2.2em;
+      margin: 0;
+      font-size: clamp(1.8rem, 7vw, 2.6rem);
+      line-height: 1.2;
+    }
+
+    .choices {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .choice, .primary {
+      min-height: 50px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      background: white;
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform .12s ease, border-color .12s ease, background .12s ease;
+    }
+
+    .choice:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .choice:focus-visible, .primary:focus-visible, select:focus-visible {
+      outline: 3px solid #aaa2ff;
+      outline-offset: 2px;
+    }
+
+    .choice:disabled { cursor: default; opacity: 1; }
+    .choice.correct { background: #e8f8ee; border-color: #38a169; }
+    .choice.wrong { background: #fff0f0; border-color: #e06b6b; }
+
+    #feedback {
+      min-height: 1.6em;
+      margin: 16px 0 0;
+      font-weight: 650;
+    }
+
+    .primary {
+      display: block;
+      width: 100%;
+      margin-top: 16px;
+      border: 0;
+      background: var(--accent);
+      color: white;
+      font-weight: 700;
+    }
+
+    .primary:hover { background: #4435c4; }
+
+    .note {
+      margin: 18px 0 0;
+      color: var(--muted);
+      font-size: .85rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 430px) {
+      body { padding: 12px; }
+      .choices { grid-template-columns: 1fr; }
+      .settings { align-items: stretch; }
+      .settings label { flex: 1 1 140px; }
+      select { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Vokabel-Duell</h1>
+    <p class="intro">Wiederhole 20 wichtige Vokabeln aus dem Text. Wähle die passende Übersetzung aus.</p>
+
+    <div class="settings">
+      <label for="direction">Abfragerichtung
+        <select id="direction">
+          <option value="la-de">Latein → Deutsch</option>
+          <option value="de-la">Deutsch → Latein</option>
+        </select>
+      </label>
+      <label for="length">Rundenlänge
+        <select id="length">
+          <option value="20">Alle 20 Vokabeln</option>
+          <option value="10">10 Vokabeln</option>
+        </select>
+      </label>
+    </div>
+
+    <section aria-live="polite">
+      <div class="topline">
+        <span id="progress">Frage 1 von 20</span>
+        <span id="score">Punkte: 0</span>
+      </div>
+      <div class="track" aria-hidden="true"><div class="bar" id="bar"></div></div>
+
+      <div class="card">
+        <p class="direction" id="directionLabel">Übersetze ins Deutsche</p>
+        <h2 id="prompt">moneo</h2>
+      </div>
+
+      <div class="choices" id="choices"></div>
+      <p id="feedback" aria-live="assertive"></p>
+      <button class="primary" id="next" type="button" hidden>Weiter</button>
+    </section>
+
+    <p class="note">Tipp: Die Bedeutungen orientieren sich am Zusammenhang der Textstelle. Die ausgeschlossenen Wörter werden nicht abgefragt.</p>
+  </main>
+
+  <script>
+    const words = [
+      { la: "extra", de: "außerhalb; abgesehen von" },
+      { la: "moneo", de: "ich ermahne; ich erinnere" },
+      { la: "pertinere", de: "betreffen; gehören zu" },
+      { la: "beate", de: "glücklich" },
+      { la: "vivendum", de: "zu leben" },
+      { la: "arbitror", de: "ich meine; ich glaube" },
+      { la: "viris", de: "Männern" },
+      { la: "iucundis", de: "angenehmen; erfreulichen" },
+      { la: "amantibus", de: "liebenden" },
+      { la: "apt[i]us", de: "passender; geeigneter" },
+      { la: "vitae", de: "des Lebens" },
+      { la: "voluptatem", de: "Vergnügen" },
+      { la: "communitatem", de: "Gemeinschaft" },
+      { la: "victus", de: "Lebensweise; Lebensunterhalt" },
+      { la: "remissionem", de: "Entspannung; Erholung" },
+      { la: "animorum", de: "der Gemüter; der Seelen" },
+      { la: "sermone", de: "Gespräch; Unterhaltung" },
+      { la: "efficitur", de: "entsteht; wird bewirkt" },
+      { la: "familiari", de: "vertrauten" },
+      { la: "conviviis", de: "Gastmählern; gemeinsamen Essen" }
+    ];
+
+    const promptEl = document.getElementById("prompt");
+    const choicesEl = document.getElementById("choices");
+    const feedbackEl = document.getElementById("feedback");
+    const progressEl = document.getElementById("progress");
+    const scoreEl = document.getElementById("score");
+    const barEl = document.getElementById("bar");
+    const nextBtn = document.getElementById("next");
+    const directionSelect = document.getElementById("direction");
+    const lengthSelect = document.getElementById("length");
+
+    let round = [];
+    let index = 0;
+    let score = 0;
+    let answered = false;
+
+    function shuffle(items) {
+      const copy = [...items];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function startGame() {
+      const count = Number(lengthSelect.value);
+      round = shuffle(words).slice(0, count);
+      index = 0;
+      score = 0;
+      nextBtn.hidden = true;
+      showQuestion();
+    }
+
+    function showQuestion() {
+      answered = false;
+      feedbackEl.textContent = "";
+      nextBtn.hidden = true;
+
+      const item = round[index];
+      const latinToGerman = directionSelect.value === "la-de";
+      const answer = latinToGerman ? item.de : item.la;
+      const prompt = latinToGerman ? item.la : item.de;
+
+      promptEl.textContent = prompt;
+      document.getElementById("directionLabel").textContent =
+        latinToGerman ? "Übersetze ins Deutsche" : "Übersetze ins Lateinische";
+      progressEl.textContent = `Frage ${index + 1} von ${round.length}`;
+      scoreEl.textContent = `Punkte: ${score}`;
+      barEl.style.width = `${(index / round.length) * 100}%`;
+
+      const distractors = shuffle(words.filter(word => word !== item))
+        .slice(0, 3)
+        .map(word => latinToGerman ? word.de : word.la);
+
+      shuffle([answer, ...distractors]).forEach(option => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "choice";
+        button.textContent = option;
+        button.addEventListener("click", () => chooseAnswer(button, option, answer));
+        choicesEl.appendChild(button);
+      });
+    }
+
+    function chooseAnswer(button, choice, answer) {
+      if (answered) return;
+      answered = true;
+
+      const buttons = [...choicesEl.querySelectorAll("button")];
+      buttons.forEach(option => {
+        option.disabled = true;
+        if (option.textContent === answer) option.classList.add("correct");
+      });
+
+      if (choice === answer) {
+        score++;
+        feedbackEl.textContent = "Richtig! Gut gemacht.";
+      } else {
+        button.classList.add("wrong");
+        feedbackEl.textContent = `Noch nicht ganz. Richtig ist: ${answer}`;
+      }
+
+      scoreEl.textContent = `Punkte: ${score}`;
+      nextBtn.textContent = index === round.length - 1 ? "Ergebnis ansehen" : "Weiter";
+      nextBtn.hidden = false;
+      nextBtn.focus();
+    }
+
+    nextBtn.addEventListener("click", () => {
+      if (index < round.length - 1) {
+        index++;
+        choicesEl.replaceChildren();
+        showQuestion();
+      } else {
+        showResults();
+      }
+    });
+
+    function showResults() {
+      barEl.style.width = "100%";
+      progressEl.textContent = "Runde beendet";
+      promptEl.textContent = `${score} von ${round.length}`;
+      document.getElementById("directionLabel").textContent =
+        score === round.length ? "Ausgezeichnet!" : "Dein Ergebnis";
+      choicesEl.replaceChildren();
+      feedbackEl.textContent =
+        score === round.length ? "Alle Vokabeln richtig — stark!" : "Starte eine neue Runde und festige die Vokabeln weiter.";
+      nextBtn.textContent = "Noch einmal spielen";
+      nextBtn.hidden = false;
+      nextBtn.onclick = startGame;
+    }
+
+    nextBtn.addEventListener("click", () => {
+      if (nextBtn.textContent === "Noch einmal spielen") {
+        nextBtn.onclick = null;
+        startGame();
+      }
+    });
+
+    directionSelect.addEventListener("change", startGame);
+    lengthSelect.addEventListener("change", startGame);
+    startGame();
+  </script>
+</body>
+</html>
